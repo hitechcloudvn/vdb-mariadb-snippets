@@ -1,0 +1,14 @@
+certs/
+.env
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.venv/
+node_modules/
+vendor/
+go/vdb-mariadb
+java/target/
+dotnet/bin/
+dotnet/obj/
+ruby/.bundle/
+rust/target/

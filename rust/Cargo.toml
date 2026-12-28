@@ -1,0 +1,13 @@
+[package]
+name = "vdb-mariadb-snippet"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "Apache-2.0"
+description = "vDB MariaDB connection snippet for Rust (sqlx, MySQL driver)"
+publish = false
+
+[dependencies]
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "mysql"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+uuid = { version = "1", features = ["v4"] }

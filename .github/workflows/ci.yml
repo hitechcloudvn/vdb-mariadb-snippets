@@ -1,0 +1,194 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Throwaway credentials for the CI containers only.
+  VDB_PASSWORD: ci-app-pw
+  DB_ROOT_PASSWORD: ci-root-pw
+  VDB_HOST: 127.0.0.1
+  VDB_PORT: "3306"
+  VDB_REPLICA_HOST: 127.0.0.1
+  VDB_REPLICA_PORT: "3307"
+  VDB_USER: app
+  VDB_DATABASE: appdb
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck scripts/*.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check python && ruff format --check python
+
+  snippet:
+    name: ${{ matrix.lang }} on MariaDB ${{ matrix.mariadb }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [python, node, php, go, java, dotnet, ruby, rust]
+        mariadb: ["10.11", "11.4", "11.8"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start TLS-only primary + replica
+        run: |
+          scripts/gen-certs.sh certs
+          scripts/start-mariadb.sh "${{ matrix.mariadb }}"
+          echo "VDB_SSL_CA=$PWD/certs/ca.pem" >> "$GITHUB_ENV"
+
+      - name: Plain-text connections are refused
+        run: |
+          if docker exec -e MYSQL_PWD="$VDB_PASSWORD" primary \
+               mariadb -uapp -h127.0.0.1 --skip-ssl -e 'SELECT 1' appdb 2>/dev/null; then
+            echo "::error::server accepted a connection without TLS"; exit 1
+          fi
+
+      # ---------------- Python ----------------
+      - if: matrix.lang == 'python'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: matrix.lang == 'python'
+        working-directory: python
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libmariadb-dev >/dev/null
+          pip install -r requirements.txt mypy types-PyMySQL
+          mypy --strict --ignore-missing-imports .
+          python vdb_mariadb_connector.py
+          python vdb_pymysql.py
+
+      # ---------------- Node.js ----------------
+      - if: matrix.lang == 'node'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - if: matrix.lang == 'node'
+        working-directory: node
+        run: |
+          npm ci --no-audit --no-fund
+          node --check vdb-mariadb.mjs
+          node vdb-mariadb.mjs
+
+      # ---------------- PHP ----------------
+      - if: matrix.lang == 'php'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql
+          coverage: none
+      - if: matrix.lang == 'php'
+        working-directory: php
+        run: |
+          php -l vdb-mariadb.php
+          php vdb-mariadb.php
+
+      # ---------------- Go ----------------
+      - if: matrix.lang == 'go'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - if: matrix.lang == 'go'
+        working-directory: go
+        run: |
+          go mod verify
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go vet ./...
+          go run .
+
+      # ---------------- Java ----------------
+      - if: matrix.lang == 'java'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - if: matrix.lang == 'java'
+        working-directory: java
+        run: mvn -B -q compile exec:java
+
+      # ---------------- .NET ----------------
+      - if: matrix.lang == 'dotnet'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - if: matrix.lang == 'dotnet'
+        working-directory: dotnet
+        run: dotnet run -c Release
+
+      # ---------------- Ruby ----------------
+      - if: matrix.lang == 'ruby'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          working-directory: ruby
+          bundler-cache: true
+      - if: matrix.lang == 'ruby'
+        working-directory: ruby
+        run: |
+          bundle exec rubocop
+          bundle exec ruby vdb_mariadb.rb
+
+      # ---------------- Rust ----------------
+      - if: matrix.lang == 'rust'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - if: matrix.lang == 'rust'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - if: matrix.lang == 'rust'
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo run --quiet
+
+      - name: Server logs
+        if: failure()
+        run: docker logs primary; docker logs replica
+
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - run: ./gitleaks git --no-banner --redact -v .
+
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forbidden strings
+        env:
+          NDA_PATTERN: ${{ secrets.NDA_PATTERN }}
+        run: |
+          # Pattern is kept in the NDA_PATTERN secret, never in the repository.
+          if [ -z "${NDA_PATTERN:-}" ]; then
+            echo "::notice::NDA_PATTERN secret not available (e.g. pull request from a fork); policy check skipped"
+            exit 0
+          fi
+          if git grep -qIiE -e "$NDA_PATTERN" -- .; then
+            echo "::error::forbidden string found in:"
+            git grep -lIiE -e "$NDA_PATTERN" -- . >&2
+            exit 1
+          fi
