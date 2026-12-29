@@ -36,7 +36,7 @@ class Pool:
             "password": os.environ["VDB_PASSWORD"],
             "database": os.environ["VDB_DATABASE"],
             "charset": "utf8mb4",
-            "ssl": {"ca": os.environ["VDB_SSL_CA"]},  # CA from the customer portal
+            "ssl_ca": os.environ["VDB_SSL_CA"],  # CA from the customer portal
             "ssl_verify_cert": True,
             "ssl_verify_identity": True,  # host name must match the certificate
             "connect_timeout": 5,
