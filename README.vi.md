@@ -1,11 +1,22 @@
-> [English](README.md) | **Tiếng Việt**
+<p align="center"><img src="docs/presentation/images/banner-vi.png" alt="Mã kết nối vDB MariaDB bằng 8 ngôn ngữ: Chín chương trình nhỏ kết nối MariaDB đúng cách: TLS có kiểm tra, pool, thử lại, đọc replica"></p>
 
-# vdb-mariadb-snippets
+# Mã kết nối vDB MariaDB bằng 8 ngôn ngữ
 
-[![CI](https://github.com/hitechcloudvn/vdb-mariadb-snippets/actions/workflows/ci.yml/badge.svg)](https://github.com/hitechcloudvn/vdb-mariadb-snippets/actions/workflows/ci.yml)
+[English](README.md) · **Tiếng Việt**
 
-Mã kết nối [vDB MariaDB](https://hitechcloud.vn/vdb-mariadb/) bằng tám ngôn ngữ, sao chép là dùng
-được. Mỗi đoạn mã là một chương trình nhỏ chạy được, làm cùng các việc cơ bản khi chạy thật:
+Mã kết nối để bạn chép vào ứng dụng dùng HiTechCloud vDB MariaDB. Có chín chương trình chạy được bằng tám ngôn ngữ: Python (hai driver), Node.js, PHP, Go, Java, .NET, Ruby và Rust. Chương trình nào cũng làm đủ sáu việc giống nhau, nên bạn dễ so sánh driver hoặc đổi ngôn ngữ mà không sót bước. CI chạy tất cả trên MariaDB 10.11, 11.4 và 11.8.
+
+> Dự án độc lập của HiTechCloud. Không phải sản phẩm chính thức của, và không được MariaDB Foundation hay MariaDB plc bảo trợ. MariaDB là nhãn hiệu của MariaDB plc / MariaDB Foundation.
+
+**Showcase**: [tính năng, luồng xử lý, thành phần](docs/presentation/SHOWCASE.vi.md) · **Bài giới thiệu**: [PowerPoint](docs/presentation/vdb-mariadb-snippets-vi.pptx), [PDF](docs/presentation/vdb-mariadb-snippets-vi.pdf)
+
+<p align="center"><img src="docs/presentation/images/features-vi.png" alt="Sáu việc đoạn mã nào cũng làm: TLS có kiểm tra; Timeout; Pool kết nối; Thử lại khi failover; Tách đọc/ghi; Văn bản tiếng Việt"></p>
+
+## Cách hoạt động
+
+<p align="center"><img src="docs/presentation/images/flow-vi.png" alt="Kết nối → Ghi → Đọc → Kiểm tra → Báo kết quả"></p>
+
+## Mỗi đoạn mã làm gì
 
 | | Đoạn mã làm gì |
 |---|---|
@@ -15,12 +26,6 @@ Mã kết nối [vDB MariaDB](https://hitechcloud.vn/vdb-mariadb/) bằng tám n
 | **Thử lại khi failover** | Thử lại lỗi tạm thời (mất kết nối, bị kill, chuyển sang read-only khi đổi vai trò) với backoff luỹ thừa; lệnh INSERT idempotent nên thử lại không tạo dòng trùng |
 | **Tách đọc/ghi** | Ghi vào primary, đọc từ read replica (chờ ngắn do trễ sao chép); kiểm tra replica từ chối ghi |
 | **Tiếng Việt** | Kết nối `utf8mb4`, bảng dùng `utf8mb4_uca1400_vietnamese_ai_ci`, ghi rồi đọc lại đúng `ă â đ ê ô ơ ư` và `LIKE 'xin chao%'` không phân biệt dấu thanh |
-
-> Dự án độc lập của HiTechCloud. Không phải sản phẩm chính thức của, và không được MariaDB Foundation
-> hay MariaDB plc bảo trợ. MariaDB là nhãn hiệu của MariaDB plc / MariaDB Foundation.
-
-CI chạy **mọi đoạn mã trên MariaDB 10.11, 11.4 và 11.8** (các bản LTS vDB MariaDB cung cấp): một
-primary chỉ nhận TLS cùng một read replica GTID, CA dùng một lần được sinh ngay trong job.
 
 | Ngôn ngữ | Driver | Tệp |
 |---|---|---|
@@ -100,10 +105,21 @@ Dọn dẹp: `docker rm -f primary replica && docker network rm vdb-snippets`.
 
 ## Liên quan
 
-* [vdb-mariadb-workshop](https://github.com/hitechcloudvn/vdb-mariadb-workshop) — bài thực hành
+* [vdb-mariadb-workshop](https://github.com/hitechcloudvn/vdb-mariadb-workshop): bài thực hành
 * [vdb-mariadb-slow-query-advisor](https://github.com/hitechcloudvn/vdb-mariadb-slow-query-advisor)
 * Công cụ AI chính thức của MariaDB (MCP và plugin cho agent): [mariadb/ai-plugins](https://github.com/mariadb/ai-plugins)
+
+## CI
+
+[![CI](https://github.com/hitechcloudvn/vdb-mariadb-snippets/actions/workflows/ci.yml/badge.svg)](https://github.com/hitechcloudvn/vdb-mariadb-snippets/actions/workflows/ci.yml)
+
+CI chạy **mọi đoạn mã trên MariaDB 10.11, 11.4 và 11.8** (các bản LTS vDB MariaDB cung cấp): một
+primary chỉ nhận TLS cùng một read replica GTID, CA dùng một lần được sinh ngay trong job.
 
 ## Giấy phép
 
 [Apache-2.0](LICENSE) © 2026 HiTechCloud
+
+## Tài liệu dự án
+
+[Giấy phép](LICENSE) · [Chính sách bảo mật](SECURITY.md) · [Đóng góp](CONTRIBUTING.md) · [Quy tắc ứng xử](CODE_OF_CONDUCT.md) · [Hỗ trợ](SUPPORT.md) · [Nhật ký thay đổi](CHANGELOG.md)
